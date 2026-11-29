@@ -3851,13 +3851,6 @@ function renderPondDetail(){
           <h3>ADG (ก./วัน)</h3>
           <div class="chart-wrap" id="chart-adg"></div>
         </div>` : ''}
-        ${pathogenHistoryCount>=2 ? `
-        <div class="card chart-card">
-          <h3>แนวโน้มผลเชื้อ</h3>
-          <div class="chart-wrap">${pathogenTrendChartHtml(pathogenHistory)}</div>
-        </div>` : ''}
-        ${pathogenHistoryCount>=2 ? pathogenAmmoniaChartCardHtml(pathogenHistory) : ''}
-        ${pathogenHistoryCount>=2 ? pathogenNitriteChartCardHtml(pathogenHistory) : ''}
       </div>
       <div class="card">
         <h3>ประวัติการบันทึก</h3>
@@ -4599,13 +4592,6 @@ function renderBatchDetail(){
           <h3>ADG (ก./วัน)</h3>
           <div class="chart-wrap" id="chart-adg"></div>
         </div>` : ''}
-        ${batchPathogenEntriesAsc.length>=2 ? `
-        <div class="card chart-card">
-          <h3>แนวโน้มผลเชื้อ</h3>
-          <div class="chart-wrap">${pathogenTrendChartHtml(batchPathogenEntriesAsc)}</div>
-        </div>` : ''}
-        ${batchPathogenEntriesAsc.length>=2 ? pathogenAmmoniaChartCardHtml(batchPathogenEntriesAsc) : ''}
-        ${batchPathogenEntriesAsc.length>=2 ? pathogenNitriteChartCardHtml(batchPathogenEntriesAsc) : ''}
       </div>
       ${batchPathogenHistoryHtml}
       <div class="card">
@@ -4963,81 +4949,6 @@ function svgMultiLineChart({labels, series, days}){
   </div>`;
 }
 
-const PATHOGEN_SEVERITY_RANK = { normal:0, watch:1, critical:2 };
-const PATHOGEN_SEVERITY_COLOR = { normal:'#52B7E0', watch:'#EFB753', critical:'#E8815F' };
-function pathogenTrendChartHtml(history){
-  if(!history || history.length===0){
-    return `<div style="display:flex;align-items:center;justify-content:center;height:110px;color:var(--ink-faint);font-size:12.5px">ยังไม่มีข้อมูลเพียงพอ</div>`;
-  }
-  const width = 300, height = 110;
-  const padL = 46, padR = 8, padT = 10, padB = 20;
-  const innerW = width - padL - padR;
-  const innerH = height - padT - padB;
-  const n = history.length;
-  const xFor = i => n<=1 ? padL+innerW/2 : padL + (innerW * i/(n-1));
-  const yFor = rank => padT + innerH * (1 - rank/2);
-
-  let gridLines = '';
-  [['วิกฤต',2],['เฝ้าระวัง',1],['ปกติ',0]].forEach(([lab,rank])=>{
-    const gy = yFor(rank);
-    gridLines += `<line x1="${padL}" y1="${gy.toFixed(1)}" x2="${width-padR}" y2="${gy.toFixed(1)}" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>`;
-    gridLines += `<text x="${padL-6}" y="${(gy+3).toFixed(1)}" text-anchor="end" font-size="8" fill="#fff">${lab}</text>`;
-  });
-
-  const pts = history.map((h,i)=>[xFor(i), yFor(PATHOGEN_SEVERITY_RANK[h.severity]??0)]);
-  const lineD = smoothPathD(pts);
-  const areaD = pts.length>=2 ? lineD + ` L${pts[pts.length-1][0].toFixed(1)},${(padT+innerH).toFixed(1)} L${pts[0][0].toFixed(1)},${(padT+innerH).toFixed(1)} Z` : '';
-  const areaHtml = areaD ? `<path d="${areaD}" fill="rgba(157,183,200,.15)" stroke="none"/>` : '';
-  const linesHtml = pts.length>=2 ? `<path d="${lineD}" fill="none" stroke="#9DB7C8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : '';
-
-  let pointsHtml = '';
-  history.forEach((h,i)=>{
-    const [x,y] = pts[i];
-    pointsHtml += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${PATHOGEN_SEVERITY_COLOR[h.severity]||'#9DB7C8'}" stroke="#081824" stroke-width="1.5"/>`;
-  });
-
-  let xLabelsHtml = '';
-  const maxLabels = 3;
-  const step = Math.max(1, Math.ceil(n/maxLabels));
-  history.forEach((h,i)=>{
-    if(i%step===0 || i===n-1){
-      xLabelsHtml += `<text x="${xFor(i).toFixed(1)}" y="${height-5}" text-anchor="middle" font-size="8" font-family="'IBM Plex Sans Thai',sans-serif" fill="#fff">${escapeHtml(fmtDate(h.weekDate))}</text>`;
-    }
-  });
-
-  return `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" style="width:100%;height:${height}px;display:block">
-    ${gridLines}${areaHtml}${linesHtml}${pointsHtml}${xLabelsHtml}
-  </svg>`;
-}
-
-function pathogenAmmoniaChartCardHtml(history){
-  const entries = (history||[]).filter(h=>h.ammonia!=null);
-  if(entries.length===0) return '';
-  const chartHtml = svgLineChart({
-    labels: entries.map(h=>fmtDate(h.weekDate)),
-    values: entries.map(h=>h.ammonia),
-    color:'#4FC3F7', fillColor:'rgba(79,195,247,.18)', curved:true,
-  });
-  return `
-    <div class="card chart-card">
-      <h3>แอมโมเนีย (mg/L)</h3>
-      <div class="chart-wrap">${chartHtml}</div>
-    </div>`;
-}
-function pathogenNitriteChartCardHtml(history){
-  const entries = (history||[]).filter(h=>h.nitrite!=null);
-  if(entries.length===0) return '';
-  const chartHtml = svgLineChart({
-    labels: entries.map(h=>fmtDate(h.weekDate)),
-    values: entries.map(h=>h.nitrite),
-    color:'#FFB74D', fillColor:'rgba(255,183,77,.18)', curved:true,
-  });
-  return `
-    <div class="card chart-card">
-      <h3>ไนไตรต์ (mg/L)</h3>
-      <div class="chart-wrap">${chartHtml}</div>
-    </div>`;
-}
 function drawChartsFor(records, releaseDate){
   if(records.length===0) return;
   const labels = records.map(r=>{
