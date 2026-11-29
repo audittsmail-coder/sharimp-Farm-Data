@@ -2109,14 +2109,12 @@ function render(){
       <div class="app-banner">ซิงก์ข้อมูลกับทีมแบบเรียลไทม์ · ใช้งานออฟไลน์ได้</div>
       <div class="topbar">
         <img class="wave" src="./icons/icon-shrimp-logo.png" alt="">
+        <button class="icon-btn" id="btn-theme" title="เปลี่ยนสีธีม"><img src="./icons/icon-theme.png" alt="เปลี่ยนสีธีม" width="20" height="20" style="object-fit:contain;"></button>
         <div style="flex:1; min-width:0; text-align:center;">
           <h1>บันทึกสุ่มกุ้งอนันต์ฟาร์ม</h1>
           <div class="sub">ข้อมูลรายสัปดาห์ · ${state.farms.length} ฟาร์ม · <span class="sub-highlight">กุ้งขาว ${whiteShrimpPondCount} บ่อ · กุ้งดำ ${blackTigerPondCount} บ่อ · รวม ${totalPondCount} บ่อ</span></div>
         </div>
-        <div style="display:flex; gap:6px; flex:none;">
-          <button class="icon-btn" id="btn-theme" title="เปลี่ยนสีธีม"><img src="./icons/icon-theme.png" alt="เปลี่ยนสีธีม" width="20" height="20" style="object-fit:contain;"></button>
-          <button class="icon-btn" id="btn-settings" title="ตั้งค่า"><img src="./icons/icon-settings.png" alt="ตั้งค่า" width="20" height="20" style="object-fit:contain;"></button>
-        </div>
+        <button class="icon-btn" id="btn-settings" title="ตั้งค่า"><img src="./icons/icon-settings.png" alt="ตั้งค่า" width="20" height="20" style="object-fit:contain;"></button>
       </div>
     `;
 
