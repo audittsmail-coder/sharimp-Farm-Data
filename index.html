@@ -175,6 +175,7 @@
   @media (max-width:370px){ .topbar h1{ font-size:14.5px; } }
   @media (max-width:330px){ .topbar h1{ font-size:12.5px; } }
   .title-shrimp{ width:1.26em; height:auto; vertical-align:middle; object-fit:contain; position:relative; top:-0.1em; }
+  .topbar .today-date{ font-size:12.5px; color:rgba(255,255,255,.65); margin-top:5px; font-weight:500; }
   .topbar .sub{ font-size:14.5px; color:rgba(255,255,255,.8); margin-top:2px; font-weight:500; }
   .topbar .sub-highlight{ color:var(--orange); font-weight:700; }
 
@@ -1392,6 +1393,13 @@ function pondNameForMatch(name){
 
 /* ---------------- Custom date picker (max-date aware) ---------------- */
 const THAI_MONTH_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+function todayFullThaiDate(){
+  const d = new Date();
+  const weekday = THAI_WEEKDAY_FULL[d.getDay()];
+  const month = THAI_MONTH_FULL[d.getMonth()];
+  const beYear = d.getFullYear() + 543;
+  return `วัน${weekday}ที่ ${d.getDate()} ${month} ${beYear}`;
+}
 let dpState = null;
 
 function closeDatePicker(){
@@ -2117,6 +2125,7 @@ function render(){
       <div class="topbar">
         <div style="flex:1; min-width:0; text-align:center;">
           <h1><img class="title-shrimp" src="./icons/icon-shrimp-logo.png" alt=""> บันทึกสุ่มกุ้ง<span style="white-space:nowrap">อนันต์ฟาร์ม</span> <img class="title-shrimp" src="./icons/icon-shrimp-logo.png" alt=""></h1>
+          <div class="today-date">${escapeHtml(todayFullThaiDate())}</div>
           <div class="sub">ข้อมูลรายสัปดาห์ · ${state.farms.length} ฟาร์ม · <span class="sub-highlight">กุ้งขาว ${whiteShrimpPondCount} บ่อ · กุ้งดำ ${blackTigerPondCount} บ่อ · รวม ${totalPondCount} บ่อ</span></div>
         </div>
         <div style="display:flex; gap:6px; flex:none;">
