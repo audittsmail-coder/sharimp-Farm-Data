@@ -1973,6 +1973,9 @@ function computeAdgForPond(p, recs){
 const THAI_WEEKDAY_SHORT = ['อา','จ','อ','พ','พฤ','ศ','ส'];
 const SAMPLE_DAY_STATUS_CLASS = { overdue:'ov-sample-overdue', today:'ov-sample-today', tomorrow:'ov-sample-tomorrow' };
 const FIRST_SAMPLE_DOC = 42; // farm convention: first size sample is taken around DOC 42
+function dateToISO(d){
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
 function sampleDayInfo(recs, releaseDate){
   let primaryDow, label, expectedDate;
   if(recs && recs.length>0){
@@ -1986,7 +1989,6 @@ function sampleDayInfo(recs, releaseDate){
     if(entries.length===0) return null;
     const maxCount = Math.max(...entries.map(([,c])=>c));
     const dows = entries.filter(([,c])=>c===maxCount).map(([dow])=>parseInt(dow,10)).sort((a,b)=>a-b);
-    label = dows.map(dow=>THAI_WEEKDAY_SHORT[dow]).join(', ');
 
     // overdue: the next expected sample date after the LAST actual record has
     // already arrived. This stays red across week boundaries until a new record
@@ -1994,6 +1996,10 @@ function sampleDayInfo(recs, releaseDate){
     primaryDow = dows[0];
     const sortedDates = recs.map(r=>r.weekDate).filter(Boolean).sort();
     const lastRecordDate = sortedDates[sortedDates.length-1];
+    // Show the actual last-recorded sample date rather than a predicted
+    // weekday name — the farm's sampling day can shift over time, so a
+    // majority-weekday label can go stale while the real date never does.
+    label = fmtDate(lastRecordDate);
     const lastRecord = new Date(lastRecordDate+'T00:00:00');
     expectedDate = new Date(lastRecord);
     expectedDate.setDate(expectedDate.getDate()+1);
@@ -2007,8 +2013,7 @@ function sampleDayInfo(recs, releaseDate){
     // branch above takes over and the weekly cadence repeats from there.
     expectedDate = new Date(releaseDate+'T00:00:00');
     expectedDate.setDate(expectedDate.getDate()+FIRST_SAMPLE_DOC);
-    primaryDow = expectedDate.getDay();
-    label = THAI_WEEKDAY_SHORT[primaryDow];
+    label = fmtDate(dateToISO(expectedDate));
   } else {
     return null;
   }
