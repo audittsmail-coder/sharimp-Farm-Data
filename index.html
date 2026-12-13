@@ -1983,35 +1983,25 @@ const THAI_WEEKDAY_FULL = ['อาทิตย์','จันทร์','อั�
 const SAMPLE_DAY_STATUS_CLASS = { overdue:'ov-sample-overdue', today:'ov-sample-today', tomorrow:'ov-sample-tomorrow' };
 const FIRST_SAMPLE_DOC = 42; // farm convention: first size sample is taken around DOC 42
 function sampleDayInfo(recs, releaseDate){
-  let primaryDow, label, expectedDate;
+  let label, expectedDate;
   if(recs && recs.length>0){
-    const counts = {};
-    recs.forEach(r=>{
-      if(!r.weekDate) return;
-      const dow = new Date(r.weekDate+'T00:00:00').getDay();
-      counts[dow] = (counts[dow]||0)+1;
-    });
-    const entries = Object.entries(counts);
-    if(entries.length===0) return null;
-    const maxCount = Math.max(...entries.map(([,c])=>c));
-    const dows = entries.filter(([,c])=>c===maxCount).map(([dow])=>parseInt(dow,10)).sort((a,b)=>a-b);
+    const sortedDates = recs.map(r=>r.weekDate).filter(Boolean).sort();
+    if(sortedDates.length===0) return null;
+    const lastRecordDate = sortedDates[sortedDates.length-1];
+    const lastRecord = new Date(lastRecordDate+'T00:00:00');
+    // Show the weekday of the actual last-recorded sample rather than a
+    // majority-vote prediction — the farm's sampling day can shift over
+    // time, so a pattern-based label can go stale while the real day never does.
+    // The "due again" status below is anchored to this same day, not a
+    // separate historical pattern, so the colored status always matches
+    // what the label actually shows.
+    label = THAI_WEEKDAY_FULL[lastRecord.getDay()];
 
     // overdue: the next expected sample date after the LAST actual record has
     // already arrived. This stays red across week boundaries until a new record
     // is actually added — it does not reset just because a new week started.
-    primaryDow = dows[0];
-    const sortedDates = recs.map(r=>r.weekDate).filter(Boolean).sort();
-    const lastRecordDate = sortedDates[sortedDates.length-1];
-    // Show the weekday of the actual last-recorded sample rather than a
-    // majority-vote prediction — the farm's sampling day can shift over
-    // time, so a pattern-based label can go stale while the real day never does.
-    label = THAI_WEEKDAY_FULL[new Date(lastRecordDate+'T00:00:00').getDay()];
-    const lastRecord = new Date(lastRecordDate+'T00:00:00');
     expectedDate = new Date(lastRecord);
-    expectedDate.setDate(expectedDate.getDate()+1);
-    while(expectedDate.getDay() !== primaryDow){
-      expectedDate.setDate(expectedDate.getDate()+1);
-    }
+    expectedDate.setDate(expectedDate.getDate()+7);
   } else if(releaseDate){
     // No records yet — anchor the very first expected sample off DOC 42
     // (release date + 42 days) instead of a historical majority, since
