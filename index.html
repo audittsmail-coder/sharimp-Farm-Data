@@ -859,7 +859,6 @@
   .ov-adg{ color:var(--coral); font-weight:700; }
   .ov-sample-overdue{ color:var(--danger); font-weight:700; }
   .ov-sample-today{ color:#22C55E; font-weight:700; }
-  .ov-sample-tomorrow{ color:var(--teal-400); font-weight:700; }
   .ov-zone-head{
     display:flex; align-items:center; justify-content:space-between; gap:8px;
     background:var(--surface-hi); color:var(--teal-400); font-weight:700; font-size:12.5px;
@@ -899,7 +898,6 @@
   .ov-card-chip{ margin-top:auto; padding-top:9px; min-height:15px; }
   .ov-card.status-overdue::before{ background:linear-gradient(var(--danger), var(--danger)); opacity:1; }
   .ov-card.status-today::before{ background:linear-gradient(#22C55E, #16A34A); opacity:1; }
-  .ov-card.status-tomorrow::before{ background:linear-gradient(var(--teal-400), var(--teal-600)); opacity:1; }
   @media (min-width:700px){
     .ov-card-grid{ grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); }
   }
@@ -1980,7 +1978,7 @@ function computeAdgForPond(p, recs){
 }
 const THAI_WEEKDAY_SHORT = ['อา','จ','อ','พ','พฤ','ศ','ส'];
 const THAI_WEEKDAY_FULL = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
-const SAMPLE_DAY_STATUS_CLASS = { overdue:'ov-sample-overdue', today:'ov-sample-today', tomorrow:'ov-sample-tomorrow' };
+const SAMPLE_DAY_STATUS_CLASS = { overdue:'ov-sample-overdue', today:'ov-sample-today' };
 const FIRST_SAMPLE_DOC = 42; // farm convention: first size sample is taken around DOC 42
 function sampleDayInfo(recs, releaseDate){
   let label, expectedDate;
@@ -2015,11 +2013,9 @@ function sampleDayInfo(recs, releaseDate){
   }
 
   const today = new Date(todayISO()+'T00:00:00');
-  const daysUntil = Math.round((expectedDate - today) / 86400000);
   let status = null;
   if(today > expectedDate) status = 'overdue';
-  else if(daysUntil === 0) status = 'today';
-  else if(daysUntil === 1) status = 'tomorrow';
+  else if(today.getTime() === expectedDate.getTime()) status = 'today';
 
   return { label, status };
 }
