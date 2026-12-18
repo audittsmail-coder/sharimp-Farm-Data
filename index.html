@@ -748,8 +748,33 @@
   .mp-card h3{ font-size:15.5px; }
   .chart-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:16px; }
   .chart-card{ margin-bottom:0; padding:14px; }
+  .chart-card[data-chart-key]{ cursor:pointer; transition:border-color .15s var(--ease), transform .15s var(--ease); }
+  .chart-card[data-chart-key]:hover{ border-color:var(--teal-500); transform:translateY(-1px); }
+  .chart-card[data-chart-key]:active{ transform:scale(.98); }
   .chart-card h3{ font-size:12.5px; margin-bottom:6px; padding-left:9px; }
   .chart-card .chart-wrap{ height:110px; margin-top:0; }
+
+  .chart-zoom-overlay{
+    position:fixed; inset:0; background:rgba(4,13,20,.78); z-index:400;
+    display:flex; align-items:center; justify-content:center; padding:20px;
+  }
+  .chart-zoom-box{
+    background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-lg);
+    box-shadow:var(--shadow-lg); width:100%; max-width:720px; padding:18px 20px 22px;
+    animation:viewIn .2s var(--ease);
+  }
+  .chart-zoom-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .chart-zoom-head h3{ margin:0; font-size:17px; color:var(--heading); }
+  .chart-zoom-close{
+    background:var(--surface-soft); border:1px solid var(--line-soft); color:var(--ink);
+    width:32px; height:32px; border-radius:var(--radius-sm); display:flex; align-items:center; justify-content:center;
+    cursor:pointer; flex:none;
+  }
+  .chart-zoom-close svg{ transform:rotate(45deg); }
+  .chart-zoom-body{ height:320px; }
+  @media (max-width:700px){
+    .chart-zoom-body{ height:240px; }
+  }
 
   table.rec-table{ width:100%; border-collapse:collapse; font-size:12.5px; }
   table.rec-table th{ text-align:left; color:var(--ink-faint); font-weight:700; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; padding:8px 7px; border-bottom:1px solid var(--line); white-space:nowrap; }
@@ -1349,6 +1374,7 @@ let bulkPriceImportResultHtml = '';
 let showClosureStats = false;
 let closuresFarmFilter = 'all';
 let showPathogenHistoryFull = false;
+let zoomedChartKey = null; // 'size' | 'feed' | 'adg' | null
 let showRecordForm = false;
 let showMergeHatcherySheet = false;
 let mergeHatcherySelected = new Set();
@@ -2152,6 +2178,8 @@ function render(){
     } else {
       html += renderFarmDashboard();
     }
+
+    html += zoomChartModalHtml();
 
     app.innerHTML = html;
     bindDashboardEvents();
@@ -3835,16 +3863,16 @@ function renderPondDetail(){
 
       ${records.length>0 ? `
       <div class="chart-grid">
-        <div class="card chart-card">
+        <div class="card chart-card" data-chart-key="size">
           <h3>ไซส์กุ้ง (กรัม)</h3>
           <div class="chart-wrap" id="chart-size"></div>
         </div>
-        <div class="card chart-card">
+        <div class="card chart-card" data-chart-key="feed">
           <h3>อาหาร/วัน (กก.)</h3>
           <div class="chart-wrap" id="chart-feed"></div>
         </div>
         ${records.length>=2 ? `
-        <div class="card chart-card">
+        <div class="card chart-card" data-chart-key="adg">
           <h3>ADG (ก./วัน)</h3>
           <div class="chart-wrap" id="chart-adg"></div>
         </div>` : ''}
@@ -4576,16 +4604,16 @@ function renderBatchDetail(){
 
       ${records.length>0 ? `
       <div class="chart-grid">
-        <div class="card chart-card">
+        <div class="card chart-card" data-chart-key="size">
           <h3>ไซส์กุ้ง (กรัม)</h3>
           <div class="chart-wrap" id="chart-size"></div>
         </div>
-        <div class="card chart-card">
+        <div class="card chart-card" data-chart-key="feed">
           <h3>อาหาร/วัน (กก.)</h3>
           <div class="chart-wrap" id="chart-feed"></div>
         </div>
         ${records.length>=2 ? `
-        <div class="card chart-card">
+        <div class="card chart-card" data-chart-key="adg">
           <h3>ADG (ก./วัน)</h3>
           <div class="chart-wrap" id="chart-adg"></div>
         </div>` : ''}
@@ -4704,9 +4732,14 @@ function smoothPathD(points){
   }
   return d;
 }
-function svgLineChart({labels, values, color, fillColor, curved}){
-  const width = 300, height = 110;
-  const padL = 32, padR = 8, padT = 10, padB = 20;
+function svgLineChart({labels, values, color, fillColor, curved, width, height}){
+  width = width || 300; height = height || 110;
+  // A bigger canvas (zoomed-in view) should make grid text, lines and dots
+  // bigger too, not just stretch the same tiny marks over more pixels —
+  // scale every visual constant off how much taller than the default this
+  // call asked for.
+  const scale = height / 110;
+  const padL = 32*scale, padR = 8*scale, padT = 10*scale, padB = 20*scale;
   const innerW = width - padL - padR;
   const innerH = height - padT - padB;
 
@@ -4726,13 +4759,14 @@ function svgLineChart({labels, values, color, fillColor, curved}){
   const xFor = i => n<=1 ? padL+innerW/2 : padL + (innerW * i/(n-1));
   const yFor = v => padT + innerH * (1 - (v-min)/(max-min));
 
+  const fontSize = (8*scale).toFixed(1);
   let gridLines = '';
   const gridCount = 3;
   for(let g=0; g<=gridCount; g++){
     const gv = min + (max-min)*g/gridCount;
     const gy = yFor(gv);
     gridLines += `<line x1="${padL}" y1="${gy.toFixed(1)}" x2="${width-padR}" y2="${gy.toFixed(1)}" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>`;
-    gridLines += `<text x="${padL-6}" y="${(gy+3).toFixed(1)}" text-anchor="end" font-size="8" font-family="'IBM Plex Sans Thai',sans-serif" fill="#fff">${gv.toFixed(Math.abs(gv)<10?1:0)}</text>`;
+    gridLines += `<text x="${(padL-6*scale).toFixed(1)}" y="${(gy+3).toFixed(1)}" text-anchor="end" font-size="${fontSize}" font-family="'IBM Plex Sans Thai',sans-serif" fill="#fff">${gv.toFixed(Math.abs(gv)<10?1:0)}</text>`;
   }
 
   let pathSegments = [], currentSeg = [];
@@ -4746,12 +4780,12 @@ function svgLineChart({labels, values, color, fillColor, curved}){
   });
   if(currentSeg.length) pathSegments.push(currentSeg);
 
-  const pointRadius = valid.length<=2 ? 5.5 : 3.5;
+  const pointRadius = (valid.length<=2 ? 5.5 : 3.5) * scale;
   let linesHtml = '', areaHtml = '';
   pathSegments.forEach(seg=>{
     if(seg.length>=2){
       const d = curved ? smoothPathD(seg) : seg.map((p,idx)=> (idx===0?'M':'L')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
-      linesHtml += `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+      linesHtml += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${(2.5*scale).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`;
       const areaD = d + ` L${seg[seg.length-1][0].toFixed(1)},${(padT+innerH).toFixed(1)} L${seg[0][0].toFixed(1)},${(padT+innerH).toFixed(1)} Z`;
       areaHtml += `<path d="${areaD}" fill="${fillColor}" stroke="none"/>`;
     }
@@ -4760,16 +4794,16 @@ function svgLineChart({labels, values, color, fillColor, curved}){
   let pointsHtml = '';
   valid.forEach(d=>{
     const x = xFor(d.i), y = yFor(d.v);
-    pointsHtml += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${pointRadius}" fill="${color}" stroke="#081824" stroke-width="1.5"/>`;
+    pointsHtml += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${pointRadius.toFixed(1)}" fill="${color}" stroke="#081824" stroke-width="${(1.5*scale).toFixed(1)}"/>`;
   });
 
   let xLabelsHtml = '';
-  const maxLabels = 3;
+  const maxLabels = Math.max(3, Math.round(width/100));
   const step = Math.max(1, Math.ceil(n/maxLabels));
   labels.forEach((lab,i)=>{
     if(i%step===0 || i===n-1){
       const shortLab = lab.split('(')[0].trim();
-      xLabelsHtml += `<text x="${xFor(i).toFixed(1)}" y="${height-5}" text-anchor="middle" font-size="8" font-family="'IBM Plex Sans Thai',sans-serif" fill="#fff">${escapeHtml(shortLab)}</text>`;
+      xLabelsHtml += `<text x="${xFor(i).toFixed(1)}" y="${(height-5*scale).toFixed(1)}" text-anchor="middle" font-size="${fontSize}" font-family="'IBM Plex Sans Thai',sans-serif" fill="#fff">${escapeHtml(shortLab)}</text>`;
     }
   });
 
@@ -4946,35 +4980,72 @@ function svgMultiLineChart({labels, series, days}){
   </div>`;
 }
 
-function drawChartsFor(records, releaseDate){
-  if(records.length===0) return;
+// Shared by the small inline charts and the click-to-zoom modal, so both
+// always show the exact same series instead of two separate computations
+// that could drift apart.
+function buildGrowthChartSeries(records, releaseDate){
   const labels = records.map(r=>{
     const d = releaseDate ? daysBetween(releaseDate, r.weekDate) : null;
     return d!==null ? `${fmtDate(r.weekDate)} (DOC ${d})` : fmtDate(r.weekDate);
   });
-
-  const sizeEl = document.getElementById('chart-size');
-  if(sizeEl){
-    const values = records.map(r=>{ const w=weightFromCount(r.sizeCount); return w? +w.toFixed(2):null; });
-    sizeEl.innerHTML = svgLineChart({labels, values, color:'#2E93CB', fillColor:'rgba(46,147,203,.18)', curved:true});
-  }
-
-  const feedEl = document.getElementById('chart-feed');
-  if(feedEl){
-    const values = records.map(r=>r.feedPerDay);
-    feedEl.innerHTML = svgLineChart({labels, values, color:'#EFB753', fillColor:'rgba(239,183,83,.18)', curved:true});
-  }
-
-  const adgEl = document.getElementById('chart-adg');
-  if(adgEl && records.length>=2){
+  const size = { title:'ไซส์กุ้ง (กรัม)', labels, values: records.map(r=>{ const w=weightFromCount(r.sizeCount); return w? +w.toFixed(2):null; }), color:'#2E93CB', fillColor:'rgba(46,147,203,.18)', curved:true };
+  const feed = { title:'อาหาร/วัน (กก.)', labels, values: records.map(r=>r.feedPerDay), color:'#EFB753', fillColor:'rgba(239,183,83,.18)', curved:true };
+  let adg = null;
+  if(records.length>=2){
     const adgData = [null];
     for(let i=1;i<records.length;i++){
       const d = daysBetween(records[i-1].weekDate, records[i].weekDate);
       const w0 = weightFromCount(records[i-1].sizeCount), w1 = weightFromCount(records[i].sizeCount);
       adgData.push((d>0 && w0!==null && w1!==null) ? +(((w1-w0)/d)).toFixed(3) : null);
     }
-    adgEl.innerHTML = svgLineChart({labels, values: adgData, color:'#E8815F', fillColor:'rgba(232,129,95,.18)', curved:true});
+    adg = { title:'ADG (ก./วัน)', labels, values: adgData, color:'#E8815F', fillColor:'rgba(232,129,95,.18)', curved:true };
   }
+  return { size, feed, adg };
+}
+function drawChartsFor(records, releaseDate){
+  if(records.length===0) return;
+  const series = buildGrowthChartSeries(records, releaseDate);
+  const sizeEl = document.getElementById('chart-size');
+  if(sizeEl) sizeEl.innerHTML = svgLineChart(series.size);
+  const feedEl = document.getElementById('chart-feed');
+  if(feedEl) feedEl.innerHTML = svgLineChart(series.feed);
+  const adgEl = document.getElementById('chart-adg');
+  if(adgEl && series.adg) adgEl.innerHTML = svgLineChart(series.adg);
+}
+
+function currentGrowthChartSeries(){
+  if(viewingBatchId){
+    const batch = state.batches.find(b=>b.id===viewingBatchId);
+    if(!batch) return null;
+    return buildGrowthChartSeries(batch.records || [], batch.releaseDate);
+  }
+  if(currentPondId){
+    const records = recordsForPond(currentPondId);
+    const pondForChart = state.ponds.find(x=>x.id===currentPondId);
+    if(records.length===0) return null;
+    return buildGrowthChartSeries(records, pondForChart && pondForChart.releaseDate);
+  }
+  return null;
+}
+
+// Tapping a chart card re-renders the exact same series at a much bigger
+// size for a clearer look, instead of a separate chart implementation.
+function zoomChartModalHtml(){
+  if(!zoomedChartKey) return '';
+  const series = currentGrowthChartSeries();
+  const chart = series ? series[zoomedChartKey] : null;
+  if(!chart) return '';
+  const chartHtml = svgLineChart({ ...chart, width: 640, height: 320 });
+  return `
+    <div class="chart-zoom-overlay" id="chart-zoom-overlay">
+      <div class="chart-zoom-box">
+        <div class="chart-zoom-head">
+          <h3>${escapeHtml(chart.title)}</h3>
+          <button type="button" class="chart-zoom-close" id="btn-close-chart-zoom">${ICONS.plus}</button>
+        </div>
+        <div class="chart-zoom-body">${chartHtml}</div>
+      </div>
+    </div>`;
 }
 
 function drawCharts(){
@@ -5100,6 +5171,7 @@ function closePondSheet(){ showPondFormSheet=false; editingPond=null; render(); 
 // iOS-style edge-swipe gesture — in the same priority order render() peels
 // layers off in, so both always undo exactly the one deepest open view.
 function goBack(){
+  if(zoomedChartKey){ zoomedChartKey = null; render(); return; }
   if(showDeleteAllConfirm){ showDeleteAllConfirm = false; render(); return; }
   if(showSettingsSheet){ showSettingsSheet = false; render(); return; }
   if(showThemeSheet){ showThemeSheet = false; render(); return; }
@@ -5561,6 +5633,19 @@ function bindDashboardEvents(){
     showPathogenHistoryFull = !showPathogenHistoryFull;
     render();
   };
+
+  document.querySelectorAll('[data-chart-key]').forEach(card=>{
+    card.addEventListener('click', ()=>{
+      zoomedChartKey = card.getAttribute('data-chart-key');
+      render();
+    });
+  });
+  const chartZoomOverlay = document.getElementById('chart-zoom-overlay');
+  if(chartZoomOverlay) chartZoomOverlay.addEventListener('click', (e)=>{
+    if(e.target === chartZoomOverlay){ zoomedChartKey = null; render(); }
+  });
+  const btnCloseChartZoom = document.getElementById('btn-close-chart-zoom');
+  if(btnCloseChartZoom) btnCloseChartZoom.onclick = ()=>{ zoomedChartKey = null; render(); };
 
   document.querySelectorAll('[data-accent-theme]').forEach(btn=>{
     btn.addEventListener('click', ()=>{
