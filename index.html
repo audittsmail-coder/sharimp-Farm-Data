@@ -3703,7 +3703,7 @@ function renderPondDetail(){
     .concat(pondHarvests.map(h=>({ type:'harvest', date:h.harvestDate, h })))
     .sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   const rows = recordTimeline.slice().reverse().map(item=>{
-    if(item.type==='harvest') return harvestMarkerRowHtml(item.h, 9);
+    if(item.type==='harvest') return harvestMarkerRowHtml(item.h, 10);
     const r = item.r;
     const w = weightFromCount(r.sizeCount);
     const recDoc = p.releaseDate ? daysBetween(p.releaseDate, r.weekDate) : null;
@@ -3717,6 +3717,7 @@ function renderPondDetail(){
         <td>${r.feedPerDay!=null ? r.feedPerDay+' กก.' : '-'}</td>
         <td>${r.totalFeedKg!=null ? r.totalFeedKg.toLocaleString('th-TH')+' กก.' : '-'}</td>
         <td>${r.survivalRate!=null ? r.survivalRate+'%' : '-'}</td>
+        <td>${r.medication ? escapeHtml(r.medication) : '-'}</td>
         <td>${r.note ? escapeHtml(r.note) : '-'}</td>
         <td><button class="row-del" data-edit-record="${r.id}" style="color:var(--teal-500)">แก้ไข</button> <button class="row-del" data-del-record="${r.id}">ลบ</button></td>
       </tr>`;
@@ -3849,6 +3850,10 @@ function renderPondDetail(){
             </div>
           </div>
           <div class="field">
+            <label>ยา/เคมีภัณฑ์ที่ใช้</label>
+            <input type="text" name="medication" placeholder="เช่น ปูนขาว 20 กก., โปรไบโอติก" value="${editingRecordThisRender ? escapeHtml(editingRecordThisRender.medication||'') : ''}">
+          </div>
+          <div class="field">
             <label>หมายเหตุ</label>
             <input type="text" name="note" placeholder="เช่น น้ำขุ่น, ลดอาหาร" value="${editingRecordThisRender ? escapeHtml(editingRecordThisRender.note||'') : ''}">
           </div>
@@ -3881,7 +3886,7 @@ function renderPondDetail(){
         <h3>ประวัติการบันทึก</h3>
         <div style="overflow-x:auto">
           <table class="rec-table">
-            <thead><tr><th>วันที่</th><th>สภาพอากาศ</th><th>อายุ (DOC)</th><th>ไซส์ (ตัว/กก.)</th><th>อาหาร/วัน</th><th>อาหารสะสม</th><th>อัตรารอด</th><th>หมายเหตุ</th><th></th></tr></thead>
+            <thead><tr><th>วันที่</th><th>สภาพอากาศ</th><th>อายุ (DOC)</th><th>ไซส์ (ตัว/กก.)</th><th>อาหาร/วัน</th><th>อาหารสะสม</th><th>อัตรารอด</th><th>ยา/เคมีภัณฑ์</th><th>หมายเหตุ</th><th></th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
@@ -4518,7 +4523,7 @@ function renderBatchDetail(){
     .concat((batch.harvests||[]).map(h=>({ type:'harvest', date:h.harvestDate, h })))
     .sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   const rows = batchRecordTimeline.slice().reverse().map(item=>{
-    if(item.type==='harvest') return harvestMarkerRowHtml(item.h, 8);
+    if(item.type==='harvest') return harvestMarkerRowHtml(item.h, 9);
     const r = item.r;
     const w = weightFromCount(r.sizeCount);
     const recDoc = batch.releaseDate ? daysBetween(batch.releaseDate, r.weekDate) : null;
@@ -4532,6 +4537,7 @@ function renderBatchDetail(){
         <td>${r.feedPerDay!=null ? r.feedPerDay+' กก.' : '-'}</td>
         <td>${r.totalFeedKg!=null ? r.totalFeedKg.toLocaleString('th-TH')+' กก.' : '-'}</td>
         <td>${r.survivalRate!=null ? r.survivalRate+'%' : '-'}</td>
+        <td>${r.medication ? escapeHtml(r.medication) : '-'}</td>
         <td>${r.note ? escapeHtml(r.note) : '-'}</td>
       </tr>`;
   }).join('');
@@ -4623,7 +4629,7 @@ function renderBatchDetail(){
         <h3>ประวัติการบันทึก</h3>
         <div style="overflow-x:auto">
           <table class="rec-table">
-            <thead><tr><th>วันที่</th><th>สภาพอากาศ</th><th>อายุ (DOC)</th><th>ไซส์ (ตัว/กก.)</th><th>อาหาร/วัน</th><th>อาหารสะสม</th><th>อัตรารอด</th><th>หมายเหตุ</th></tr></thead>
+            <thead><tr><th>วันที่</th><th>สภาพอากาศ</th><th>อายุ (DOC)</th><th>ไซส์ (ตัว/กก.)</th><th>อาหาร/วัน</th><th>อาหารสะสม</th><th>อัตรารอด</th><th>ยา/เคมีภัณฑ์</th><th>หมายเหตุ</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
@@ -5198,7 +5204,7 @@ async function archivePondCycle(pond){
     const archivedRecords = pondRecords.map(r=>({
       weekDate:r.weekDate, sizeCount:r.sizeCount, feedPerDay:r.feedPerDay,
       totalFeedKg:r.totalFeedKg!=null?r.totalFeedKg:null,
-      survivalRate:r.survivalRate!=null?r.survivalRate:null, note:r.note||'',
+      survivalRate:r.survivalRate!=null?r.survivalRate:null, medication:r.medication||'', note:r.note||'',
     }));
     const archivedHarvests = pondHarvests.map(h=>({
       harvestDate:h.harvestDate, weightKg:h.weightKg, sizeCount:h.sizeCount,
@@ -6447,6 +6453,7 @@ function bindDashboardEvents(){
         feedPerDay: parseFloat(fd.get('feedPerDay')),
         totalFeedKg: fd.get('totalFeedKg') ? parseFloat(fd.get('totalFeedKg')) : null,
         survivalRate: fd.get('survivalRate') ? parseFloat(fd.get('survivalRate')) : null,
+        medication: (fd.get('medication')||'').trim(),
         note: (fd.get('note')||'').trim(),
         updatedAt: Date.now(),
       };
