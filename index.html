@@ -1027,6 +1027,8 @@
   .bkc-slider-val{ font-size:14px; font-weight:700; font-family:var(--bkc-mono); color:var(--ink); }
   .bkc-slider-unit{ font-size:11px; color:var(--ink-faint); margin-left:3px; }
   .bkc input[type=range]{ width:100%; height:4px; cursor:pointer; margin-top:2px; accent-color:var(--bkc-pink); }
+  .bkc-pond-pick-box{ background:rgba(46,147,203,.07); border:1px solid rgba(46,147,203,.25); border-radius:var(--radius); padding:12px 14px; }
+  .bkc-pond-pick-box select{ background:var(--surface-hi); color:var(--ink); border:1px solid var(--line); border-radius:var(--radius-sm); padding:7px 8px; font-size:13px; }
   .bkc-feed-box{ background:rgba(0,229,160,.06); border:1px solid rgba(0,229,160,.22); border-radius:var(--radius); padding:14px 14px 10px; margin-bottom:14px; }
   .bkc-feed-box-title{ font-size:11px; color:var(--bkc-green); text-transform:uppercase; letter-spacing:.08em; margin-bottom:8px; }
   .bkc-harvest-box{ margin-top:10px; background:rgba(0,229,160,.08); border:1px solid rgba(0,229,160,.2); border-radius:var(--radius-sm); padding:10px 14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
@@ -2984,6 +2986,10 @@ function renderFarmRegistry(tabs){
 }
 
 function renderBreakevenCalc(tabs){
+  const bkcActivePonds = state.farms.flatMap(farm =>
+    pondsForFarm(farm.id).filter(p=>!isPondClosed(p) && p.releaseDate).map(p=>({p, farm}))
+  );
+
   return `
     <div class="farm-tabs">${tabs}</div>
     <main>
@@ -2996,6 +3002,22 @@ function renderBreakevenCalc(tabs){
         <div class="bkc-layout">
           <div class="bkc-panel">
             <div class="bkc-section-title">ข้อมูลบ่อ</div>
+
+            ${bkcActivePonds.length>0 ? `
+            <div class="bkc-field bkc-pond-pick-box">
+              <div class="bkc-field-header"><span class="bkc-field-label">ดึงข้อมูลจากบ่อที่เลี้ยงอยู่</span></div>
+              <div class="bkc-input-row" style="gap:8px;">
+                <select id="bkc-pond-select" style="flex:1;min-width:0;">
+                  <option value="">— เลือกบ่อ —</option>
+                  ${bkcActivePonds.map(({p, farm})=>{
+                    const label = `${p.name||'บ่อ'}${p.caretakerName ? '('+p.caretakerName+')' : ''} — ${farm.name}`;
+                    return `<option value="${p.id}">${escapeHtml(label)}</option>`;
+                  }).join('')}
+                </select>
+                <button type="button" class="btn btn-sm btn-primary" id="btn-bkc-use-pond" style="flex:none;">ดึงข้อมูล</button>
+              </div>
+            </div>
+            ` : ''}
 
             <div class="bkc-field">
               <div class="bkc-field-header"><span class="bkc-field-label">จำนวนลูกกุ้งปล่อย</span><span class="bkc-field-hint">กรอกได้เลย</span></div>
@@ -6475,6 +6497,33 @@ function bindDashboardEvents(){
   }
 
   if(document.getElementById('bkc-count')){
+    const btnBkcUsePond = document.getElementById('btn-bkc-use-pond');
+    if(btnBkcUsePond) btnBkcUsePond.onclick = ()=>{
+      const pondSelect = document.getElementById('bkc-pond-select');
+      const pondId = pondSelect ? pondSelect.value : '';
+      if(!pondId) return;
+      const pond = state.ponds.find(x=>x.id===pondId);
+      if(!pond) return;
+      const recs = recordsForPond(pond.id);
+      const last = recs[recs.length-1];
+      const count = effectiveReleaseCount(pond);
+      if(count>0) document.getElementById('bkc-count').value = count;
+      if(pond.releaseDate){
+        const d = daysBetween(pond.releaseDate, todayISO());
+        if(d>0) document.getElementById('bkc-days').value = d;
+      }
+      if(last && last.sizeCount!=null){
+        document.getElementById('bkc-shrimpSize').value = last.sizeCount;
+        document.getElementById('bkc-shrimpSizeVal').textContent = last.sizeCount;
+      }
+      if(last && last.survivalRate!=null){
+        document.getElementById('bkc-survivalPct').value = last.survivalRate;
+      }
+      const latestTotalFeedRecord = recs.slice().reverse().find(r=>r.totalFeedKg!=null);
+      if(latestTotalFeedRecord) document.getElementById('bkc-feedKgTotal').value = latestTotalFeedRecord.totalFeedKg;
+      bkcUpdate();
+    };
+
     const bkcShrimpSize = document.getElementById('bkc-shrimpSize');
     if(bkcShrimpSize) bkcShrimpSize.addEventListener('input', function(){
       document.getElementById('bkc-shrimpSizeVal').textContent = this.value;
