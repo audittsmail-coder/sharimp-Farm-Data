@@ -4761,7 +4761,7 @@ function svgLineChart({labels, values, color, fillColor, curved, width, height})
 
   const fontSize = (8*scale).toFixed(1);
   let gridLines = '';
-  const gridCount = 3;
+  const gridCount = 2;
   for(let g=0; g<=gridCount; g++){
     const gv = min + (max-min)*g/gridCount;
     const gy = yFor(gv);
@@ -4798,7 +4798,7 @@ function svgLineChart({labels, values, color, fillColor, curved, width, height})
   });
 
   let xLabelsHtml = '';
-  const maxLabels = Math.max(3, Math.round(width/100));
+  const maxLabels = 3;
   const step = Math.max(1, Math.ceil(n/maxLabels));
   labels.forEach((lab,i)=>{
     if(i%step===0 || i===n-1){
