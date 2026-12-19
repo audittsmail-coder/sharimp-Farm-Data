@@ -1389,6 +1389,7 @@ let overviewViewMode = 'table';
 let showPondFormSheet = false;
 let editingPond = null;
 let editingRecordId = null;
+let editingHarvestId = null;
 let authReady = false;
 
 /* ---------------- Utilities ---------------- */
@@ -1975,15 +1976,15 @@ function metaRowHtml(items){
       ${valid.map(it=>`<span class="meta-item ${it.cls||''}">${it.text}</span>`).join('')}
     </div>`;
 }
-function harvestMarkerRowHtml(h, colspan){
+function harvestMarkerRowHtml(h, colspan, editable){
   const parts = [];
   if(h.weightKg!=null) parts.push(`${h.weightKg.toLocaleString('th-TH')} กก.`);
   if(h.caughtCount!=null) parts.push(`${Math.round(h.caughtCount).toLocaleString('th-TH')} ตัว`);
   if(h.pricePerKg!=null) parts.push(`${h.pricePerKg.toLocaleString('th-TH')} บ./กก.`);
   return `
-    <tr class="harvest-marker-row">
+    <tr class="harvest-marker-row"${editable ? ` data-edit-harvest-marker="${h.id}" style="cursor:pointer;"` : ''}>
       <td colspan="${colspan}">
-        <div class="harvest-marker">✂️ แบ่งจับ ${fmtDate(h.harvestDate)}${parts.length ? ' — '+parts.join(' · ') : ''}${h.note ? ' · '+escapeHtml(h.note) : ''}</div>
+        <div class="harvest-marker">✂️ แบ่งจับ ${fmtDate(h.harvestDate)}${editable ? ` <span style="color:var(--teal-500);">${ICONS.edit}</span>` : ''}${parts.length ? ' — '+parts.join(' · ') : ''}${h.note ? ' · '+escapeHtml(h.note) : ''}</div>
       </td>
     </tr>`;
 }
@@ -3725,7 +3726,7 @@ function renderPondDetail(){
     .concat(pondHarvests.map(h=>({ type:'harvest', date:h.harvestDate, h })))
     .sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   const rows = recordTimeline.slice().reverse().map(item=>{
-    if(item.type==='harvest') return harvestMarkerRowHtml(item.h, 10);
+    if(item.type==='harvest') return harvestMarkerRowHtml(item.h, 10, true);
     const r = item.r;
     const w = weightFromCount(r.sizeCount);
     const recDoc = p.releaseDate ? daysBetween(p.releaseDate, r.weekDate) : null;
@@ -3971,9 +3972,10 @@ function renderHarvestForm(){
   const totalTransferredCount = transfersForPond(p.id).reduce((sum,t)=> sum + (t.count||0), 0);
   const currentRemaining = rawSurvivingCount!==null ? Math.max(0, rawSurvivingCount - totalHarvestedCount - totalTransferredCount) : null;
   const currentSurvivalRatePct = (currentRemaining!==null && effectiveReleaseCount(p)) ? (currentRemaining / effectiveReleaseCount(p) * 100) : null;
+  const editingHarvestThisRender = editingHarvestId ? pondHarvests.find(h=>h.id===editingHarvestId) : null;
 
   const rows = pondHarvests.slice().reverse().map(h=>`
-    <tr>
+    <tr${editingHarvestId===h.id ? ' style="background:rgba(46,147,203,.1)"' : ''}>
       <td>${fmtDate(h.harvestDate)}</td>
       <td>${h.weightKg!=null ? h.weightKg.toLocaleString('th-TH')+' กก.' : '-'}</td>
       <td>${h.sizeCount!=null ? h.sizeCount+' ตัว/กก.' : '-'}</td>
@@ -3981,7 +3983,7 @@ function renderHarvestForm(){
       <td>${h.revenue!=null ? h.revenue.toLocaleString('th-TH',{maximumFractionDigits:0})+' บ.' : '-'}</td>
       <td>${h.caughtCount!=null ? h.caughtCount.toLocaleString('th-TH')+' ตัว' : '-'}</td>
       <td>${h.remainingAfter!=null ? h.remainingAfter.toLocaleString('th-TH')+' ตัว' : '-'}${h.survivalRateAfter!=null ? '<br><span style="color:var(--ink-faint);font-size:11px">'+h.survivalRateAfter.toFixed(1)+'%</span>' : ''}</td>
-      <td><button class="row-del" data-del-harvest="${h.id}">ลบ</button></td>
+      <td><button class="row-del" data-edit-harvest="${h.id}" style="color:var(--teal-500)">แก้ไข</button> <button class="row-del" data-del-harvest="${h.id}">ลบ</button></td>
     </tr>`).join('');
 
   return `
@@ -4010,31 +4012,31 @@ function renderHarvestForm(){
       </div>
 
       <div class="card" id="harvest-form-card">
-        <h3>บันทึกการแบ่งจับ</h3>
+        <h3>${editingHarvestThisRender ? 'แก้ไขการแบ่งจับ' : 'บันทึกการแบ่งจับ'}</h3>
         <form id="harvest-form">
           <div class="field-row">
             <div class="field">
               <label>วันที่จับ</label>
-              ${dateTriggerFieldHtml('harvestDate', 'harvest-date', todayISO())}
+              ${dateTriggerFieldHtml('harvestDate', 'harvest-date', editingHarvestThisRender ? editingHarvestThisRender.harvestDate : todayISO())}
             </div>
             <div class="field">
               <label>ไซส์ที่จับ (ตัว/กก.)</label>
-              <input type="number" inputmode="decimal" step="0.1" name="sizeCount" id="harvest-size" placeholder="เช่น 60" required>
+              <input type="number" inputmode="decimal" step="0.1" name="sizeCount" id="harvest-size" placeholder="เช่น 60" value="${editingHarvestThisRender && editingHarvestThisRender.sizeCount!=null ? editingHarvestThisRender.sizeCount : ''}" required>
             </div>
           </div>
           <div class="field-row">
             <div class="field">
               <label>น้ำหนักที่จับ (กก.)</label>
-              <input type="number" inputmode="decimal" step="0.1" name="weightKg" id="harvest-weight" placeholder="เช่น 500" required>
+              <input type="number" inputmode="decimal" step="0.1" name="weightKg" id="harvest-weight" placeholder="เช่น 500" value="${editingHarvestThisRender && editingHarvestThisRender.weightKg!=null ? editingHarvestThisRender.weightKg : ''}" required>
             </div>
             <div class="field">
               <label>ราคา (บาท/กก.) (ถ้ามี)</label>
-              <input type="number" inputmode="decimal" step="0.1" name="pricePerKg" id="harvest-price" placeholder="เช่น 120">
+              <input type="number" inputmode="decimal" step="0.1" name="pricePerKg" id="harvest-price" placeholder="เช่น 120" value="${editingHarvestThisRender && editingHarvestThisRender.pricePerKg!=null ? editingHarvestThisRender.pricePerKg : ''}">
             </div>
           </div>
           <div class="field">
             <label>หมายเหตุ (ถ้ามี)</label>
-            <input type="text" name="note" placeholder="เช่น จับหน้าฝน, ลูกค้า A">
+            <input type="text" name="note" placeholder="เช่น จับหน้าฝน, ลูกค้า A" value="${editingHarvestThisRender ? escapeHtml(editingHarvestThisRender.note||'') : ''}">
           </div>
           <div style="background:var(--surface-hi);border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:13px;text-align:center;">
             <div style="font-size:11px;color:var(--ink-faint);">หลังแบ่งจับนี้ คาดว่าจะเหลือ</div>
@@ -4042,7 +4044,8 @@ function renderHarvestForm(){
             <div id="harvest-preview-caption" style="font-size:11px;color:var(--ink-faint);margin-top:2px;">ใส่น้ำหนักและไซส์ที่จับเพื่อคำนวณ</div>
           </div>
           <div class="btn-row">
-            <button class="btn btn-primary" type="submit" style="flex:1">บันทึกการแบ่งจับ</button>
+            ${editingHarvestThisRender ? `<button type="button" class="btn btn-sm" id="btn-cancel-edit-harvest">ยกเลิก</button>` : ''}
+            <button class="btn btn-primary" type="submit" style="flex:1">${editingHarvestThisRender ? 'บันทึกการแก้ไข' : 'บันทึกการแบ่งจับ'}</button>
           </div>
         </form>
       </div>
@@ -5207,7 +5210,7 @@ function goBack(){
   if(editingClosureId){ editingClosureId = null; render(); return; }
   if(viewingClosePondId){ viewingClosePondId = null; render(); return; }
   if(viewingBiomassPondId){ viewingBiomassPondId = null; render(); return; }
-  if(viewingHarvestPondId){ viewingHarvestPondId = null; render(); return; }
+  if(viewingHarvestPondId){ viewingHarvestPondId = null; editingHarvestId = null; render(); return; }
   if(viewingTransferPondId){ viewingTransferPondId = null; render(); return; }
   if(viewingBatchId){ viewingBatchId = null; currentFarmId = 'overview'; currentPondId = null; render(); return; }
   if(comparingBatchId){ comparingBatchId = null; render(); return; }
@@ -5386,6 +5389,7 @@ function bindDashboardEvents(){
       currentPondId = card.getAttribute('data-open-pond');
       editingRecordId = null;
       viewingHarvestPondId = null;
+      editingHarvestId = null;
       viewingTransferPondId = null;
       comparingBatchId = null;
       choosingCompareBatch = false;
@@ -5811,6 +5815,7 @@ function bindDashboardEvents(){
       currentPondId = pondId;
       editingRecordId = null;
       viewingHarvestPondId = null;
+      editingHarvestId = null;
       viewingTransferPondId = null;
       viewingClosePondId = null;
       viewingBiomassPondId = null;
@@ -5911,7 +5916,7 @@ function bindDashboardEvents(){
   };
 
   const btnOpenHarvest = document.getElementById('btn-open-harvest');
-  if(btnOpenHarvest) btnOpenHarvest.onclick = ()=>{ viewingHarvestPondId = currentPondId; render(); };
+  if(btnOpenHarvest) btnOpenHarvest.onclick = ()=>{ viewingHarvestPondId = currentPondId; editingHarvestId = null; render(); };
 
   bindClickByIds(['btn-back-harvest','btn-back-harvest-bottom'], goBack);
 
@@ -6199,11 +6204,34 @@ function bindDashboardEvents(){
     btn.onclick = async ()=>{
       if(!confirm('ลบประวัติการแบ่งจับนี้?')) return;
       const id = btn.getAttribute('data-del-harvest');
+      if(editingHarvestId === id) editingHarvestId = null;
       await db.collection('harvests').doc(id).delete()
         .catch((e)=>alert('ลบไม่สำเร็จ: '+e.message));
       render();
     };
   });
+
+  document.querySelectorAll('[data-edit-harvest]').forEach(btn=>{
+    btn.onclick = ()=>{
+      editingHarvestId = btn.getAttribute('data-edit-harvest');
+      render();
+      const card = document.getElementById('harvest-form-card');
+      if(card) card.scrollIntoView({behavior:'smooth', block:'start'});
+    };
+  });
+
+  document.querySelectorAll('[data-edit-harvest-marker]').forEach(row=>{
+    row.addEventListener('click', ()=>{
+      editingHarvestId = row.getAttribute('data-edit-harvest-marker');
+      viewingHarvestPondId = currentPondId;
+      render();
+      const card = document.getElementById('harvest-form-card');
+      if(card) card.scrollIntoView({behavior:'smooth', block:'start'});
+    });
+  });
+
+  const btnCancelEditHarvest = document.getElementById('btn-cancel-edit-harvest');
+  if(btnCancelEditHarvest) btnCancelEditHarvest.onclick = ()=>{ editingHarvestId = null; render(); };
 
   const harvestForm = document.getElementById('harvest-form');
   if(harvestForm){
@@ -6218,7 +6246,7 @@ function bindDashboardEvents(){
         if(!pond) return;
         const records = recordsForPond(pond.id);
         const last = records[records.length-1];
-        const pondHarvests = harvestsForPond(pond.id);
+        const pondHarvests = harvestsForPond(pond.id).filter(h=>h.id!==editingHarvestId);
         const totalHarvestedCount = pondHarvests.reduce((sum,h)=> sum + (h.caughtCount||0), 0);
         const totalTransferredCount = transfersForPond(pond.id).reduce((sum,t)=> sum + (t.count||0), 0);
         const rawSurvivingCount = last ? estimatedSurvivingCount(effectiveReleaseCount(pond), last.survivalRate) : null;
@@ -6238,6 +6266,7 @@ function bindDashboardEvents(){
       };
       hWeightInput.addEventListener('input', updateHarvestPreview);
       hSizeInput.addEventListener('input', updateHarvestPreview);
+      updateHarvestPreview();
     }
     harvestForm.addEventListener('submit', async (e)=>{
       e.preventDefault();
@@ -6252,7 +6281,7 @@ function bindDashboardEvents(){
 
       const records = recordsForPond(pond.id);
       const last = records[records.length-1];
-      const pondHarvests = harvestsForPond(pond.id);
+      const pondHarvests = harvestsForPond(pond.id).filter(h=>h.id!==editingHarvestId);
       const totalHarvestedCount = pondHarvests.reduce((sum,h)=> sum + (h.caughtCount||0), 0);
       const totalTransferredCount = transfersForPond(pond.id).reduce((sum,t)=> sum + (t.count||0), 0);
       const rawSurvivingCount = last ? estimatedSurvivingCount(effectiveReleaseCount(pond), last.survivalRate) : null;
@@ -6266,9 +6295,16 @@ function bindDashboardEvents(){
       const data = {
         pondId: pond.id, harvestDate, weightKg, sizeCount,
         pricePerKg, revenue, caughtCount, remainingAfter, survivalRateAfter,
-        note, createdAt: Date.now(),
+        note,
       };
-      await db.collection('harvests').add(data).catch((e)=>alert('บันทึกไม่สำเร็จ: '+e.message));
+      if(editingHarvestId){
+        await db.collection('harvests').doc(editingHarvestId).update(data)
+          .catch((e)=>alert('บันทึกไม่สำเร็จ: '+e.message));
+        editingHarvestId = null;
+      } else {
+        data.createdAt = Date.now();
+        await db.collection('harvests').add(data).catch((e)=>alert('บันทึกไม่สำเร็จ: '+e.message));
+      }
       render();
     });
   }
