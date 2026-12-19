@@ -3732,8 +3732,8 @@ function renderPondDetail(){
     const recDoc = p.releaseDate ? daysBetween(p.releaseDate, r.weekDate) : null;
     const weatherNote = weatherNotesByDate[r.weekDate];
     return `
-      <tr>
-        <td>${fmtDate(r.weekDate)}</td>
+      <tr data-edit-record-row="${r.id}" style="cursor:pointer;">
+        <td>${fmtDate(r.weekDate)} <span style="color:var(--teal-500);">${ICONS.edit}</span></td>
         <td>${weatherNote ? '📝 '+escapeHtml(weatherNote.note) : '-'}</td>
         <td>${recDoc!==null ? recDoc+' วัน' : '-'}</td>
         <td>${r.sizeCount!=null ? r.sizeCount+'<br><span style="color:var(--ink-faint);font-size:11px">'+(w?w.toFixed(1)+' ก.':'')+'</span>' : '-'}</td>
@@ -3742,7 +3742,7 @@ function renderPondDetail(){
         <td>${r.survivalRate!=null ? r.survivalRate+'%' : '-'}</td>
         <td>${r.medication ? escapeHtml(r.medication) : '-'}</td>
         <td>${r.note ? escapeHtml(r.note) : '-'}</td>
-        <td><button class="row-del" data-edit-record="${r.id}" style="color:var(--teal-500)">แก้ไข</button> <button class="row-del" data-del-record="${r.id}">ลบ</button></td>
+        <td><button class="row-del" data-del-record="${r.id}">ลบ</button></td>
       </tr>`;
   }).join('');
 
@@ -6419,13 +6419,14 @@ function bindDashboardEvents(){
     };
   });
 
-  document.querySelectorAll('[data-edit-record]').forEach(btn=>{
-    btn.onclick = ()=>{
-      editingRecordId = btn.getAttribute('data-edit-record');
+  document.querySelectorAll('[data-edit-record-row]').forEach(row=>{
+    row.addEventListener('click', (e)=>{
+      if(e.target.closest('[data-del-record]')) return;
+      editingRecordId = row.getAttribute('data-edit-record-row');
       render();
       const card = document.getElementById('record-form-card');
       if(card) card.scrollIntoView({behavior:'smooth', block:'start'});
-    };
+    });
   });
 
   const btnCancelEditRecord = document.getElementById('btn-cancel-edit-record');
