@@ -2341,7 +2341,9 @@ function renderOverviewDashboard(tabs){
       const cardsHtml = ponds.map(({pond, doc, last, adg, sampleDayInfoResult})=>{
         const speciesShort = pond.species ? pond.species.split('(')[0].trim() : '';
         const isNew = isPondRecentlyUpdated(pond);
-        const hasHarvest = harvestsForPond(pond.id).length > 0;
+        const pondHarvestsOv = harvestsForPond(pond.id);
+        const hasHarvest = pondHarvestsOv.length > 0;
+        const harvestedKgOv = pondHarvestsOv.reduce((sum,h)=> sum + (h.weightKg||0), 0);
         const pathogenAmmoniaChip = pathogenAmmoniaChipHtml(pond.pathogenHistory, null, true);
         const statusClass = sampleDayInfoResult && sampleDayInfoResult.status ? `status-${sampleDayInfoResult.status}` : '';
         return `
@@ -2353,7 +2355,7 @@ function renderOverviewDashboard(tabs){
               </div>
               ${doc!==null ? `<span class="doc-chip">DOC ${doc} วัน</span>` : ''}
             </div>
-            <div class="ov-card-badges">${isNew ? `<span class="ov-update-badge">อัปเดตใหม่</span>` : ''}${hasHarvest ? `<span class="ov-harvest-badge">แบ่งจับแล้ว</span>` : ''}</div>
+            <div class="ov-card-badges">${isNew ? `<span class="ov-update-badge">อัปเดตใหม่</span>` : ''}${hasHarvest ? `<span class="ov-harvest-badge">แบ่งจับแล้ว ${harvestedKgOv.toLocaleString('th-TH',{maximumFractionDigits:1})} กก.</span>` : ''}</div>
             <div class="stat-row">
               <div class="stat">
                 <div class="label">วันที่สุ่ม</div>
@@ -2383,12 +2385,14 @@ function renderOverviewDashboard(tabs){
       const pondRows = ponds.map(({pond, doc, last, adg, sampleDayInfoResult})=>{
         const speciesShort = pond.species ? pond.species.split('(')[0].trim() : '';
         const isNew = isPondRecentlyUpdated(pond);
-        const hasHarvest = harvestsForPond(pond.id).length > 0;
+        const pondHarvestsOv = harvestsForPond(pond.id);
+        const hasHarvest = pondHarvestsOv.length > 0;
+        const harvestedKgOv = pondHarvestsOv.reduce((sum,h)=> sum + (h.weightKg||0), 0);
         return `
           <tr data-open-pond="${pond.id}">
             <td>
               <div class="ov-pond-row">
-                <div class="ov-pond-name">${pondNameHtml(pond)}${isNew ? ` <span class="ov-update-badge">อัปเดตใหม่</span>` : ''}${hasHarvest ? ` <span class="ov-harvest-badge">แบ่งจับแล้ว</span>` : ''}</div>
+                <div class="ov-pond-name">${pondNameHtml(pond)}${isNew ? ` <span class="ov-update-badge">อัปเดตใหม่</span>` : ''}${hasHarvest ? ` <span class="ov-harvest-badge">แบ่งจับแล้ว ${harvestedKgOv.toLocaleString('th-TH',{maximumFractionDigits:1})} กก.</span>` : ''}</div>
                 ${speciesShort ? `<span class="ov-pond-species">${escapeHtml(speciesShort)}</span>` : ''}
               </div>
             </td>
