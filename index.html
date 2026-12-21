@@ -2069,6 +2069,16 @@ function rawSurvivingCountFor(pond, last){
   if(last && last.survivalRate!=null) return estimatedSurvivingCount(releaseCountEff, last.survivalRate);
   return releaseCountEff;
 }
+// Current shrimp size for weight estimates: the latest weekly sample when one
+// exists, otherwise the size recorded at the most recent harvest — at the
+// moment of catching, that catch size already reflects the current size.
+function latestSizeCountFor(pond, last){
+  if(last && last.sizeCount!=null) return last.sizeCount;
+  const pondHarvests = harvestsForPond(pond.id);
+  if(pondHarvests.length===0) return null;
+  const lastHarvest = pondHarvests[pondHarvests.length-1];
+  return lastHarvest.sizeCount!=null ? lastHarvest.sizeCount : null;
+}
 // Shrimp moved into a pond at stocking (transferInCount) are treated just like
 // a release for survival-rate/remaining-count purposes, without merging the
 // two numbers in the UI — this is the combined population basis for that math.
@@ -3726,9 +3736,10 @@ function renderPondDetail(){
   const totalTransferredKg = pondTransfers.reduce((sum,t)=> sum + (t.weightKg||0), 0);
   const rawSurvivingCount = rawSurvivingCountFor(p, last);
   const estimatedSurviving = rawSurvivingCount!==null ? Math.max(0, rawSurvivingCount - totalHarvestedCount - totalTransferredCount) : null;
+  const currentSizeCount = latestSizeCountFor(p, last);
   const estimatedYieldKg = (()=>{
-    if(estimatedSurviving===null || !last || !last.sizeCount) return null;
-    const weightG = weightFromCount(last.sizeCount);
+    if(estimatedSurviving===null || currentSizeCount==null) return null;
+    const weightG = weightFromCount(currentSizeCount);
     if(weightG===null) return null;
     return estimatedSurviving * weightG / 1000;
   })();
@@ -3829,7 +3840,7 @@ function renderPondDetail(){
           <div style="flex:1; text-align:center;">
             <div style="font-size:11px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.05em;font-weight:600;">ผลผลิตโดยประมาณ</div>
             <div id="yield-value" style="font-size:24px;font-weight:700;color:var(--heading);font-family:var(--font-heading);margin-top:4px;">${estimatedYieldKg!==null ? estimatedYieldKg.toLocaleString('th-TH',{maximumFractionDigits:1})+' กก.' : '-'}</div>
-            <div id="yield-caption" style="font-size:11px;color:var(--ink-faint);margin-top:2px;">${estimatedYieldKg!==null ? (totalHarvestedCount>0 ? `จำนวนปล่อย × อัตรารอด ${last.survivalRate}% − แบ่งจับสะสม ${totalHarvestedCount.toLocaleString('th-TH')} ตัว` : `คำนวณจากจำนวนปล่อย × อัตรารอด ${last.survivalRate}% × ไซส์ล่าสุด`) : 'ใส่อัตรารอดด้านล่างเพื่อคำนวณผลผลิตโดยประมาณ'}</div>
+            <div id="yield-caption" style="font-size:11px;color:var(--ink-faint);margin-top:2px;">${estimatedYieldKg!==null ? (totalHarvestedCount>0 ? `จำนวนปล่อย × อัตรารอด ${last && last.survivalRate!=null ? last.survivalRate : 100}% − แบ่งจับสะสม ${totalHarvestedCount.toLocaleString('th-TH')} ตัว` : `คำนวณจากจำนวนปล่อย × อัตรารอด ${last && last.survivalRate!=null ? last.survivalRate : 100}% × ${last && last.sizeCount!=null ? 'ไซส์ล่าสุด' : 'ไซส์ที่จับล่าสุด'}`) : 'ใส่อัตรารอดด้านล่างเพื่อคำนวณผลผลิตโดยประมาณ'}</div>
           </div>
           <div style="flex-shrink:0; width:104px; background:var(--surface-hi); border-radius:var(--radius-sm); padding:10px 8px; text-align:center;">
             <div style="font-size:10px;color:var(--ink-faint);line-height:1.3;">กุ้งที่เหลือโดยประมาณ</div>
@@ -4194,7 +4205,8 @@ function renderCloseForm(){
   const priorTransferredCount = transfersForPond(p.id).reduce((sum,t)=> sum + (t.count||0), 0);
   const rawSurvivingCount = rawSurvivingCountFor(p, last);
   const estimatedRemaining = rawSurvivingCount!==null ? Math.max(0, rawSurvivingCount - priorCaughtCount - priorTransferredCount) : null;
-  const suggestedWeightKg = (estimatedRemaining!==null && last && last.sizeCount) ? (estimatedRemaining / last.sizeCount) : null;
+  const currentSizeCount = latestSizeCountFor(p, last);
+  const suggestedWeightKg = (estimatedRemaining!==null && currentSizeCount) ? (estimatedRemaining / currentSizeCount) : null;
   const initialDoc = p.releaseDate ? daysBetween(p.releaseDate, todayISO()) : '';
 
   return `
@@ -4253,7 +4265,7 @@ function renderCloseForm(){
           <div class="field-row">
             <div class="field">
               <label>ขนาดไซส์ (ตัว/กก.)</label>
-              <input type="number" inputmode="decimal" step="0.1" name="sizeCount" id="close-size" placeholder="เช่น 50" value="${last && last.sizeCount!=null ? last.sizeCount : ''}">
+              <input type="number" inputmode="decimal" step="0.1" name="sizeCount" id="close-size" placeholder="เช่น 50" value="${currentSizeCount!=null ? currentSizeCount : ''}">
             </div>
             <div class="field">
               <label>ราคา (บาท/กก.)</label>
@@ -4324,7 +4336,7 @@ function renderBiomassCalc(){
   if(!p){ viewingBiomassPondId = null; return renderPondDetail(); }
   const recs = recordsForPond(p.id);
   const last = recs[recs.length-1];
-  const initialSizeCount = last && last.sizeCount!=null ? last.sizeCount : null;
+  const initialSizeCount = latestSizeCountFor(p, last);
   const initialFeedRange = suggestedFeedPctRange(initialSizeCount, p.species);
   const initialFeedPct = initialFeedRange ? ((initialFeedRange.min+initialFeedRange.max)/2) : 3;
 
