@@ -4056,7 +4056,7 @@ function renderHarvestForm(){
 
       ${pondHarvests.length>0 ? `
       <div class="card">
-        <h3>ประวัติการแบ่งจับ${totalHarvestedRevenue>0 ? ` · รวม ${totalHarvestedRevenue.toLocaleString('th-TH',{maximumFractionDigits:0})} บาท` : ''}</h3>
+        <h3 style="font-size:14.5px;">ประวัติการแบ่งจับ · รวม ${totalHarvestedKg.toLocaleString('th-TH',{maximumFractionDigits:1})} กก.${totalHarvestedRevenue>0 ? ` · ${totalHarvestedRevenue.toLocaleString('th-TH',{maximumFractionDigits:0})} บาท` : ''}</h3>
         <div style="overflow-x:auto">
           <table class="rec-table">
             <thead><tr><th>วันที่</th><th>น้ำหนัก</th><th>ไซส์</th><th>ราคา</th><th>มูลค่า</th><th>จับได้</th><th>เหลือหลังจับ</th><th></th></tr></thead>
