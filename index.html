@@ -2059,6 +2059,16 @@ function estimatedSurvivingCount(releaseCount, survivalRate){
   if(!releaseCount || survivalRate==null) return null;
   return Math.round(releaseCount * (survivalRate/100));
 }
+// Estimated remaining count before subtracting harvests/transfers: uses the
+// latest weekly record's survival rate when available, otherwise falls back
+// to the full released count (100% baseline) so "เหลือตอนนี้" still shows a
+// number even before any weekly sample has been recorded.
+function rawSurvivingCountFor(pond, last){
+  const releaseCountEff = effectiveReleaseCount(pond);
+  if(!releaseCountEff) return null;
+  if(last && last.survivalRate!=null) return estimatedSurvivingCount(releaseCountEff, last.survivalRate);
+  return releaseCountEff;
+}
 // Shrimp moved into a pond at stocking (transferInCount) are treated just like
 // a release for survival-rate/remaining-count purposes, without merging the
 // two numbers in the UI — this is the combined population basis for that math.
@@ -3714,7 +3724,7 @@ function renderPondDetail(){
   const pondTransfers = transfersForPond(p.id);
   const totalTransferredCount = pondTransfers.reduce((sum,t)=> sum + (t.count||0), 0);
   const totalTransferredKg = pondTransfers.reduce((sum,t)=> sum + (t.weightKg||0), 0);
-  const rawSurvivingCount = last ? estimatedSurvivingCount(effectiveReleaseCount(p), last.survivalRate) : null;
+  const rawSurvivingCount = rawSurvivingCountFor(p, last);
   const estimatedSurviving = rawSurvivingCount!==null ? Math.max(0, rawSurvivingCount - totalHarvestedCount - totalTransferredCount) : null;
   const estimatedYieldKg = (()=>{
     if(estimatedSurviving===null || !last || !last.sizeCount) return null;
@@ -3971,7 +3981,7 @@ function renderHarvestForm(){
   const pondHarvests = harvestsForPond(p.id);
   const totalHarvestedKg = pondHarvests.reduce((sum,h)=> sum + (h.weightKg||0), 0);
   const totalHarvestedRevenue = pondHarvests.reduce((sum,h)=> sum + (h.revenue||0), 0);
-  const rawSurvivingCount = last ? estimatedSurvivingCount(effectiveReleaseCount(p), last.survivalRate) : null;
+  const rawSurvivingCount = rawSurvivingCountFor(p, last);
   const totalHarvestedCount = pondHarvests.reduce((sum,h)=> sum + (h.caughtCount||0), 0);
   const totalTransferredCount = transfersForPond(p.id).reduce((sum,t)=> sum + (t.count||0), 0);
   const currentRemaining = rawSurvivingCount!==null ? Math.max(0, rawSurvivingCount - totalHarvestedCount - totalTransferredCount) : null;
@@ -4082,7 +4092,7 @@ function renderTransferForm(){
   const pondTransfers = transfersForPond(p.id);
   const totalTransferredCount = pondTransfers.reduce((sum,t)=> sum + (t.count||0), 0);
   const totalTransferredKg = pondTransfers.reduce((sum,t)=> sum + (t.weightKg||0), 0);
-  const rawSurvivingCount = last ? estimatedSurvivingCount(effectiveReleaseCount(p), last.survivalRate) : null;
+  const rawSurvivingCount = rawSurvivingCountFor(p, last);
   const currentRemaining = rawSurvivingCount!==null ? Math.max(0, rawSurvivingCount - totalHarvestedCount - totalTransferredCount) : null;
   const currentSurvivalRatePct = (currentRemaining!==null && effectiveReleaseCount(p)) ? (currentRemaining / effectiveReleaseCount(p) * 100) : null;
 
@@ -4182,7 +4192,7 @@ function renderCloseForm(){
   const priorKg = pondHarvests.reduce((sum,h)=> sum + (h.weightKg||0), 0);
   const lastHarvestWithPrice = pondHarvests.slice().reverse().find(h=>h.pricePerKg!=null);
   const priorTransferredCount = transfersForPond(p.id).reduce((sum,t)=> sum + (t.count||0), 0);
-  const rawSurvivingCount = last ? estimatedSurvivingCount(effectiveReleaseCount(p), last.survivalRate) : null;
+  const rawSurvivingCount = rawSurvivingCountFor(p, last);
   const estimatedRemaining = rawSurvivingCount!==null ? Math.max(0, rawSurvivingCount - priorCaughtCount - priorTransferredCount) : null;
   const suggestedWeightKg = (estimatedRemaining!==null && last && last.sizeCount) ? (estimatedRemaining / last.sizeCount) : null;
   const initialDoc = p.releaseDate ? daysBetween(p.releaseDate, todayISO()) : '';
@@ -6253,7 +6263,7 @@ function bindDashboardEvents(){
         const pondHarvests = harvestsForPond(pond.id).filter(h=>h.id!==editingHarvestId);
         const totalHarvestedCount = pondHarvests.reduce((sum,h)=> sum + (h.caughtCount||0), 0);
         const totalTransferredCount = transfersForPond(pond.id).reduce((sum,t)=> sum + (t.count||0), 0);
-        const rawSurvivingCount = last ? estimatedSurvivingCount(effectiveReleaseCount(pond), last.survivalRate) : null;
+        const rawSurvivingCount = rawSurvivingCountFor(pond, last);
         const currentRemaining = rawSurvivingCount!==null ? Math.max(0, rawSurvivingCount - totalHarvestedCount - totalTransferredCount) : null;
         const weightKg = hWeightInput.value ? parseFloat(hWeightInput.value) : null;
         const sizeCount = hSizeInput.value ? parseFloat(hSizeInput.value) : null;
@@ -6288,7 +6298,7 @@ function bindDashboardEvents(){
       const pondHarvests = harvestsForPond(pond.id).filter(h=>h.id!==editingHarvestId);
       const totalHarvestedCount = pondHarvests.reduce((sum,h)=> sum + (h.caughtCount||0), 0);
       const totalTransferredCount = transfersForPond(pond.id).reduce((sum,t)=> sum + (t.count||0), 0);
-      const rawSurvivingCount = last ? estimatedSurvivingCount(effectiveReleaseCount(pond), last.survivalRate) : null;
+      const rawSurvivingCount = rawSurvivingCountFor(pond, last);
       const currentRemaining = rawSurvivingCount!==null ? Math.max(0, rawSurvivingCount - totalHarvestedCount - totalTransferredCount) : null;
 
       const caughtCount = weightKg * sizeCount;
@@ -6328,7 +6338,7 @@ function bindDashboardEvents(){
         const last = records[records.length-1];
         const totalHarvestedCount = harvestsForPond(pond.id).reduce((sum,h)=> sum + (h.caughtCount||0), 0);
         const totalTransferredCount = transfersForPond(pond.id).reduce((sum,t)=> sum + (t.count||0), 0);
-        const rawSurvivingCount = last ? estimatedSurvivingCount(effectiveReleaseCount(pond), last.survivalRate) : null;
+        const rawSurvivingCount = rawSurvivingCountFor(pond, last);
         const currentRemaining = rawSurvivingCount!==null ? Math.max(0, rawSurvivingCount - totalHarvestedCount - totalTransferredCount) : null;
         const count = tCountInput.value ? parseFloat(tCountInput.value) : null;
         if(currentRemaining!==null && count){
@@ -6358,7 +6368,7 @@ function bindDashboardEvents(){
       const last = records[records.length-1];
       const totalHarvestedCount = harvestsForPond(pond.id).reduce((sum,h)=> sum + (h.caughtCount||0), 0);
       const totalTransferredCount = transfersForPond(pond.id).reduce((sum,t)=> sum + (t.count||0), 0);
-      const rawSurvivingCount = last ? estimatedSurvivingCount(effectiveReleaseCount(pond), last.survivalRate) : null;
+      const rawSurvivingCount = rawSurvivingCountFor(pond, last);
       const currentRemaining = rawSurvivingCount!==null ? Math.max(0, rawSurvivingCount - totalHarvestedCount - totalTransferredCount) : null;
 
       const remainingAfter = currentRemaining!==null ? Math.max(0, currentRemaining - count) : null;
