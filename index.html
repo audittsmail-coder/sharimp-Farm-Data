@@ -4523,7 +4523,7 @@ function renderClosureEditForm(){
 // (price/survival/FCR/disease/etc.) is merged on as `batch.closureSummary`
 // when opened from the closures-history table (see the row click handler).
 // Render it as a small table so it's not mistaken for another rearing stat.
-function batchClosureSummaryHtml(cs){
+function batchClosureSummaryHtml(cs, harvests){
   if(!cs) return '';
   const rows = [];
   if(cs.closeDate) rows.push({ label:'วันที่ปิด', value: fmtDate(cs.closeDate) });
@@ -4538,12 +4538,19 @@ function batchClosureSummaryHtml(cs){
   if(cs.diseaseType) rows.push({ label:'โรคที่พบ', value: cs.diseaseType });
   if(cs.note) rows.push({ label:'หมายเหตุ', value: cs.note });
   if(rows.length===0) return '';
+  const harvestList = (harvests||[]).slice().sort((a,b)=>(a.harvestDate||'').localeCompare(b.harvestDate||''));
+  const harvestRowsHtml = harvestList.map((h,i)=>`
+    <tr>
+      <td>แบ่งจับครั้งที่ ${i+1}${h.harvestDate ? ' · '+fmtDate(h.harvestDate) : ''}</td>
+      <td>${h.weightKg!=null ? h.weightKg.toLocaleString('th-TH',{maximumFractionDigits:1})+' กก.' : '-'}${h.sizeCount!=null ? ' <span style="color:var(--ink-faint)">('+h.sizeCount+' ตัว/กก.)</span>' : ''}${h.pricePerKg!=null ? '<br><span style="color:var(--ink-faint);font-size:11px">'+h.pricePerKg.toLocaleString('th-TH',{maximumFractionDigits:1})+' บ./กก.'+(h.revenue!=null ? ' · '+h.revenue.toLocaleString('th-TH',{maximumFractionDigits:0})+' บ.' : '')+'</span>' : ''}</td>
+    </tr>`).join('');
   return `
     <div class="card">
       <h3>สรุปปิดบ่อ</h3>
       <table class="pe-table" style="max-width:none;">
         <tbody>
           ${rows.map(r=>`<tr><td>${escapeHtml(r.label)}</td><td>${escapeHtml(r.value)}</td></tr>`).join('')}
+          ${harvestRowsHtml}
         </tbody>
       </table>
     </div>`;
@@ -4628,7 +4635,7 @@ function renderBatchDetail(){
         ])}
       </div>
 
-      ${batchClosureSummaryHtml(batch.closureSummary)}
+      ${batchClosureSummaryHtml(batch.closureSummary, batch.harvests)}
 
       <div class="summary-strip">
         <div class="summary-box">
